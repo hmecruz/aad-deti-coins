@@ -1,198 +1,97 @@
 # DETI Coins Miner
 
-This project focuses on mining DETI coins using various optimization techniques, including **AVX**, **AVX2**, **AVX512**, **SIMD instructions**, **OpenMP**, and **CUDA**. It also supports a **Client-Server AVX OpenMP** mining approach.
+A fast MD5 search in C, sped up with SIMD instructions, OpenMP, a TCP client/server mode and CUDA.
 
-The mining process is based on **MD5 hash computations** optimized for different hardware architectures.
+![C](https://img.shields.io/badge/C-A8B9CC?logo=c&logoColor=white)
+![OpenMP](https://img.shields.io/badge/OpenMP-parallel-2C5BB4)
+![AVX2](https://img.shields.io/badge/SIMD-AVX%20%7C%20AVX2-0071C5?logo=intel&logoColor=white)
+![CUDA](https://img.shields.io/badge/CUDA-GPU-76B900?logo=nvidia&logoColor=white)
 
----
+## About
 
-## 📂 Project Structure
+A DETI coin is a 52-byte text whose MD5 hash matches a required pattern. Finding one means hashing huge numbers of
+candidate texts, so the goal is raw speed. This miner was written for the High Performance Computer Architectures
+course at the University of Aveiro (Arquiteturas de Alto Desempenho, 2024/25), starting from the course's MD5 code
+and reference search.
 
-- **`deti_coins.c`** – Main source file.  
-- **`*.h`** – Headers for CPU, AVX, OpenMP, and CUDA implementations.  
-- **`*.cu`** – CUDA kernel files for GPU-accelerated mining.  
-- **`Makefile`** – Build instructions for different mining approaches.  
+## Features
 
----
+- SIMD searches with AVX and AVX2, computing several MD5 hashes at once.
+- Multi-threaded versions with OpenMP.
+- A TCP client/server mode that splits the work between processes.
+- A CUDA search for NVIDIA GPUs.
+- A search for coins that contain a chosen text.
+- Every coin found is appended to `deti_coins_vault.txt`.
 
-## ⚙️ Requirements
+## How it works
 
-### **Dependencies**
-- **C Compiler** (`gcc` or `clang`)
-- **OpenMP** (for parallel CPU mining)
-- **AVX/AVX2/AVX512 support** (depending on CPU)
-- **CUDA Toolkit** (for GPU mining)
-- **Linux or macOS** (Apple Silicon supported in CPU-only mode)
-
-### **Hardware Requirements**
-- Intel/AMD CPU with AVX/AVX2/AVX512 support  
-- (Optional) NVIDIA GPU with CUDA support (Compute Capability ≥ 7.5 recommended)
-
----
-
-## 🔨 Compilation
-
-Use the provided `Makefile` to compile the miner for different modes:
-
-### **1. CPU Mining (Intel/AMD, No CUDA)**
-
-```bash
-make deti_coins_intel
+```mermaid
+flowchart LR
+    S[Server] -- random prefix --> C1[Client 1]
+    S -- random prefix --> C2[Client 2]
+    C1 -- coins found --> S
+    C2 -- coins found --> S
 ```
 
-This builds the binary **`deti_coins_intel`**, optimized for:
-- **AVX**
-- **AVX2**
-- **AVX + OpenMP**
-- **AVX2 + OpenMP**
-- **AVX512** (if supported by the CPU)
+In client/server mode, the server accepts up to 5 clients at once and 10 over its lifetime. It gives each client a
+random prefix and counts the coins they send back. Each client mines from its prefix with AVX and OpenMP. The server
+stops when the last client leaves.
 
----
+## Getting started
 
-### **2. CPU Mining (Apple Silicon, No CUDA)**
+### Prerequisites
 
-```bash
-make deti_coins_apple
-```
+- A C compiler with AVX2 and OpenMP support (`cc`, usually gcc)
+- For the GPU mode: the CUDA toolkit
 
-This builds the binary **`deti_coins_apple`**, optimized for ARM-based CPUs (no AVX/OpenMP support).
-
----
-
-### **3. CPU + CUDA Mining**
+### Build
 
 ```bash
-make deti_coins_intel_cuda
+make -B deti_coins_intel    # -B rebuilds: a prebuilt binary is tracked in the repository
 ```
 
-This builds the binary **`deti_coins_intel_cuda`**, which uses:
-- **CPU (AVX/AVX2/OpenMP)** for initial work distribution
-- **CUDA kernels** for GPU-accelerated mining
-
-The `Makefile` will also compile:
-- **`md5_cuda_kernel.cubin`** – MD5 hash kernel  
-- **`deti_coins_cuda_kernel_search.cubin`** – Mining kernel for DETI coins
-
-If you need to manually build these kernels:
+The CUDA build targets compute capability 7.5 (`CUDA_ARCH = sm_75` in the makefile). Change it for other GPUs.
 
 ```bash
-make md5_cuda_kernel.cubin
-make deti_coins_cuda_kernel_search.cubin
+make md5_cuda_kernel.cubin deti_coins_cuda_kernel_search.cubin deti_coins_intel_cuda
 ```
 
----
-
-# 🚀 Running the Miner
-
-After compilation, run the miner according to the desired mode.  
-Replace `[seconds]`, `[n_random_words]`, `[n_threads]`, `[port]`, or `[special_text]` as needed.
-
----
-
-## ✅ **1. Run MD5 Tests**
+## Usage
 
 ```bash
-./deti_coins_intel -t
+./deti_coins_intel -s<mode> [seconds] [n_random_words] [n_threads]
 ```
 
-Runs internal MD5 correctness tests.
+| Mode | Search |
+|---|---|
+| `-s0` | scalar CPU search (the course reference) |
+| `-s1` | AVX |
+| `-s2` | AVX with OpenMP (8 threads by default, or `n_threads`) |
+| `-s3` | AVX2 |
+| `-s4` | AVX2 with OpenMP |
+| `-s6 <port>` | server |
+| `-s7 <seconds> <port>` | client |
+| `-sa [seconds] [text]` | coins that contain a chosen text (default `DEFAULT`) |
+| `-s9` | CUDA, in the `deti_coins_intel_cuda` build only |
 
----
-
-## 🔥 **2. Search for DETI Coins**
-
-The general syntax is:
+Client and server example:
 
 ```bash
-./deti_coins_intel -s[mode] [seconds] [n_random_words] [n_threads|port|special_text]
+./deti_coins_intel -s6 5000          # server on port 5000
+./deti_coins_intel -s7 1800 5000     # client: mine for 1800 s against port 5000 on 127.0.0.1
 ```
 
-- **`seconds`** → duration of the search (min: 120, max: 7200)  
-- **`n_random_words`** → number of random 4-byte words (default: 1, max: 9)  
-- **`n_threads`** → number of threads for OpenMP modes (default: 8)  
-- **`port`** → port for server or client modes  
-- **`special_text`** → text inserted into the DETI coin  
-
-### **Modes Table**
-
-| Mode | Command Example | Description |
-|------|----------------|-------------|
-| **0** | `./deti_coins_intel -s0 1800` | CPU-only MD5 search |
-| **1** | `./deti_coins_intel -s1 1800 4` | AVX (single-threaded) search |
-| **2** | `./deti_coins_intel -s2 1800 4 8` | AVX + OpenMP (multi-threaded) search |
-| **3** | `./deti_coins_intel -s3 1800 4` | AVX2 (single-threaded) search |
-| **4** | `./deti_coins_intel -s4 1800 4 8` | AVX2 + OpenMP (multi-threaded) search |
-| **5** | `./deti_coins_intel -s5 1800 4` | AVX512 (single-threaded) search *(if supported)* |
-| **6** | `./deti_coins_intel -s6 5000` | Starts a server on port 5000 |
-| **7** | `./deti_coins_intel -s7 1800 5000` | Client mode: connects to server on port 5000 |
-| **8** | `./deti_coins_intel -s8 1800 4` | NEON (ARM-based CPUs, single-threaded) |
-| **9** | `./deti_coins_intel -s9 1800 4` | CUDA GPU search *(requires CUDA build)* |
-| **a** | `./deti_coins_intel -sa 1800 "SPECIAL_TEXT"` | Special search inserting `SPECIAL_TEXT` |
-
----
-
-## ⚙️ **Additional Notes**
-
-- **Minimum & Maximum Duration**:  
-  - Less than 120 seconds → forced to 120 seconds  
-  - More than 7200 seconds → forced to 7200 seconds
-
-- **Defaults**:  
-  - `n_random_words` = 1  
-  - `n_threads` = 8  
-  - `special_text` = "DEFAULT"
-
-- **Building CUDA Version**:  
-  If CUDA mode is enabled, build required binaries first:  
-  ```bash
-  make clean
-  make md5_cuda_kernel.cubin
-  make deti_coins_cuda_kernel_search.cubin
-  make deti_coins_intel_cuda
-  ```
-
----
-
-## 🧪 **Example Full Command Set**
+## Tests
 
 ```bash
-# Basic CPU search for 30 minutes
-./deti_coins_intel -s0 1800
-
-# AVX2 multi-threaded with 6 random words and 12 threads
-./deti_coins_intel -s4 3600 6 12
-
-# Server running on port 7000
-./deti_coins_intel -s6 7000
-
-# Client connecting to port 7000 for 20 minutes
-./deti_coins_intel -s7 1200 7000
-
-# Special search with custom text
-./deti_coins_intel -sa 600 "HELLO_DETI"
+./deti_coins_intel -t     # scalar MD5 against md5sum, then each compiled SIMD version against the scalar one
+./test_vault.bash         # re-hashes every coin in the vault
 ```
 
----
-**Author:** *Tomás Oliveira e Silva*  
-*Arquiteturas de Alto Desempenho 2024/2025*  
+## Known limitations
 
+- The AVX-512 code (`-s5`) is never compiled: `md5_cpu_avx512.h` checks `__AVX512__`, which GCC doesn't define.
+- There is no ARM NEON search, so `-s8` isn't available.
+- The client always connects to `127.0.0.1`.
 
----
-
-## 🏆 Implemented Mining Techniques
-
-- **✅ AVX (Single & Multi-threaded)**  
-- **✅ AVX2 (Single & Multi-threaded)**  
-- **✅ AVX512 (Single-threaded)**  
-- **✅ SIMD Instructions (via AVX/AVX2/AVX512)**  
-- **✅ OpenMP (CPU parallelism)**  
-- **✅ CUDA (GPU mining)**  
-- **✅ Client-Server AVX OpenMP**  
-
----
-
-## 📄 License
-
-This project was developed for academic purposes as part of the **DETI Practical Assignment A1**.
-
----
+The assignment is `AAD_A1.pdf`.
