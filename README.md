@@ -12,7 +12,7 @@ A fast MD5 search in C, sped up with SIMD instructions, OpenMP, a TCP client/ser
 A DETI coin is a 52-byte text whose MD5 hash matches a required pattern. Finding one means hashing huge numbers of
 candidate texts, so the goal is raw speed. This miner was written for the High Performance Computer Architectures
 course at the University of Aveiro (Arquiteturas de Alto Desempenho, 2024/25), starting from the course's MD5 code
-and reference search.
+and reference search. The assignment is `AAD_A1.pdf`.
 
 ## Features
 
@@ -87,11 +87,3 @@ Client and server example:
 ./deti_coins_intel -t     # scalar MD5 against md5sum, then each compiled SIMD version against the scalar one
 ./test_vault.bash         # re-hashes every coin in the vault
 ```
-
-## Known limitations
-
-- The AVX-512 code (`-s5`) is never compiled: `md5_cpu_avx512.h` checks `__AVX512__`, which GCC doesn't define.
-- There is no ARM NEON search, so `-s8` isn't available.
-- The client always connects to `127.0.0.1`.
-
-The assignment is `AAD_A1.pdf`.
